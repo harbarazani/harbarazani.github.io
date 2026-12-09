@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>על הקשקש</title>
+<meta name="theme-color" content="#0a061c">
+<meta name="description" content="משחק טריוויה יומי: עצרו הכי קרוב לקצה הצוק בלי ליפול.">
+<meta property="og:title" content="על הקשקש">
+<meta property="og:description" content="משחק טריוויה יומי: עצרו הכי קרוב לקצה הצוק בלי ליפול.">
+<meta property="og:image" content="./icon-512.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="./icon-192.png">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ארקייד לילי, אדרנלין, קצת מצחיק
+   IDEA: משחק ארקייד 8-ביט של מבחן בלמים על קצה צוק בחצות
+   PICTURE: מסך פיקסלים רחב: שמיים מדורגים, צוק שחור, מכונית ספרייט, לייזר אדום
+   COLOUR and TYPE: לילה #0b0726/#2a1660, לייזר #ff2a3d, זהב #ffc93c, ציאן #7cf3ff; טקסט עברי מרונדר לפיקסלים + Rubik
+   LAYOUT: כותרת פיקסלים, במה מלאה, קונסולת הקלדה בעמודה אחת */
+:root{color-scheme:dark;--bg:#0a061c;--ink:#efeaff;--dim:#a79fd0;--laser:#ff2a3d;--gold:#ffc93c;--cy:#7cf3ff;--ln:#3a2f7a;--pan:#160f38}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip;background-image:radial-gradient(#ffffff0d 1px,transparent 1px);background-size:6px 6px}
+button{font:inherit;cursor:pointer}
+.pxt{font-family:Rubik,system-ui,sans-serif;font-weight:900;line-height:1.1;letter-spacing:.01em;text-wrap:balance}
+.px{background:var(--pan);box-shadow:0 -4px 0 var(--ln),0 4px 0 var(--ln),-4px 0 0 var(--ln),4px 0 0 var(--ln);margin:4px}
+:focus-visible{outline:4px solid var(--gold);outline-offset:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px max(4vw,14px) 12px;max-width:1240px;margin:auto;flex-wrap:wrap}
+.top h1{margin:0}
+.hud{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.pill{padding:6px 12px;font-size:14px;white-space:nowrap}
+.pill b{color:var(--gold)}
+.gold-p{box-shadow:0 -4px 0 var(--gold),0 4px 0 var(--gold),-4px 0 0 var(--gold),4px 0 0 var(--gold);color:var(--gold)}
+.icon{min-width:48px;height:40px;border:0;color:var(--ink);font-size:14px}
+</style>
+<header class="top">
+  <h1 class="pxt" style="font-size:clamp(28px,5vw,40px);color:#fff;text-shadow:3px 3px 0 #ff2a3d">על הקשקש</h1>
+  <div class="hud">
+    <span class="pill px" id="hRound">סיבוב —</span>
+    <span class="pill px">ניקוד <b id="hScore">0</b></span>
+    <span class="pill px" id="hOnline" hidden></span>
+    <span class="pill px gold-p" id="hStreak" hidden>מכפיל אומץ ×2</span>
+    <button class="icon px" id="snd" aria-label="השתקה">קול</button>
+  </div>
+</header>
+
+<style>
+.stageWrap{max-width:1240px;margin:auto;padding:0 max(4vw,14px)}
+.stage{position:relative;aspect-ratio:2/1;overflow:hidden;background:#0b0726;box-shadow:0 -6px 0 #000,0 6px 0 #000,-6px 0 0 #000,6px 0 0 #000,0 -12px 0 var(--ln),0 12px 0 var(--ln),-12px 0 0 var(--ln),12px 0 0 var(--ln);margin:12px}
+.stage>canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;padding:4% 12px 12px;gap:8px;pointer-events:none}
+.ov .sub{font-size:clamp(13px,1.8vw,17px);color:#fff;background:#0a0618e6;padding:4px 12px;box-shadow:0 -3px 0 #000,0 3px 0 #000,-3px 0 0 #000,3px 0 0 #000}
+@media(max-width:600px){.stage{aspect-ratio:1000/640}}
+.layout{max-width:1240px;margin:auto}
+@media(min-width:1000px){
+  .layout.playing{display:grid;grid-template-columns:clamp(340px,30vw,420px) minmax(0,1fr);grid-template-areas:"panel stage";gap:8px;align-items:start;max-width:min(1440px,calc((100vh - 120px)*2 + 460px));padding:0 max(2vw,14px)}
+  .layout.playing .stageWrap{grid-area:stage;padding:0;margin:0;width:100%;max-width:none}
+  .layout.playing .panel{grid-area:panel;margin:12px 0 24px;padding:0;max-width:none}
+  .layout:not(.playing) .stageWrap{max-width:min(1240px,calc((100vh - 140px)*2))}
+}
+</style>
+<main class="layout" id="layout">
+<div class="stageWrap">
+  <div class="stage" id="stage">
+    <canvas id="cv"></canvas>
+    <div class="ov" id="ov" aria-live="polite"></div>
+  </div>
+</div>
+
+<style>
+.panel{max-width:780px;margin:22px auto 40px;padding:0 max(4vw,14px)}
+.q{padding:18px clamp(14px,3vw,26px)}
+.cat{color:var(--dim);font-size:14px;margin:0 0 8px}
+.qt{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.timer{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;margin-bottom:16px}
+.timer i{height:10px;background:#fff}
+.timer i.off{background:#1e1748}
+.row{display:flex;gap:12px}
+.row input{flex:1;font:inherit;font-size:18px;padding:10px 14px;border:0;background:#07051a;color:var(--ink);min-height:52px;box-shadow:0 -4px 0 var(--cy),0 4px 0 var(--cy),-4px 0 0 var(--cy),4px 0 0 var(--cy);margin:4px;caret-color:var(--gold)}
+.row input:focus{outline:none;box-shadow:0 -4px 0 var(--gold),0 4px 0 var(--gold),-4px 0 0 var(--gold),4px 0 0 var(--gold)}
+.go{min-height:52px;padding:0 22px;border:0;background:var(--laser);color:#fff;font-weight:900;margin:4px;box-shadow:0 -4px 0 #000,0 4px 0 #000,-4px 0 0 #000,4px 0 0 #000,inset 0 -5px 0 #a3101f,inset 0 4px 0 #ff7a86}
+.go:active{transform:translateY(2px)}
+.go:disabled{opacity:.4;cursor:default}
+.msg{min-height:26px;margin:14px 0 0;color:var(--dim);font-size:15px}
+.msg b{color:var(--ink)}
+.next{margin-top:14px;width:calc(100% - 8px)}
+.note{color:var(--dim);font-size:13px;margin-top:16px;text-align:center}
+.shake{animation:sh .3s steps(3)}
+@keyframes sh{0%,100%{transform:none}33%{transform:translateX(-6px)}66%{transform:translateX(6px)}}
+</style>
+<section class="panel" id="panel" hidden>
+  <div class="q px">
+    <p class="cat" id="qCat"></p>
+    <div class="qt" id="qText"></div>
+    <div class="timer" id="timer"></div>
+    <form class="row" id="form" autocomplete="off">
+      <input id="ans" placeholder="הקלידו תשובה…" aria-label="תשובה" enterkeyhint="go" spellcheck="false">
+      <button class="go" id="goBtn">סע!</button>
+    </form>
+    <p class="msg" id="msg"></p>
+    <button class="go next" id="nextBtn" hidden>לסיבוב הבא</button>
+  </div>
+  <p class="note">הערכים מעוגלים וממוצעים (משקל בוגר טיפוסי, מרחק בקו אווירי מתל אביב וכדומה). המשחק מבין גם שגיאות כתיב קטנות.</p>
+</section>
+</main>
+
+<style>
+.modal{position:fixed;inset:0;background:#05031099;display:flex;align-items:center;justify-content:center;padding:16px;z-index:5;overflow:auto}
+.card{width:min(540px,100%);max-height:94vh;overflow:auto;padding:24px clamp(16px,4vw,28px);text-align:center;background:#130c33}
+.card .pt{margin:0 auto}
+.card p{color:var(--dim);margin:8px 0}
+.card ul{text-align:start;padding-inline-start:20px;margin:14px 0}
+.card li{margin:5px 0}
+.btns{display:flex;flex-direction:column;gap:12px;margin-top:18px}
+.ghostBtn{min-height:50px;border:0;color:var(--ink)}
+.lines{display:flex;flex-direction:column;gap:8px;margin:16px 0;text-align:start}
+.ln{display:grid;grid-template-columns:1.6em 1fr 4.2em;gap:10px;align-items:center;font-size:14px}
+.trk{position:relative;height:12px;background:#07051a;border-inline-end:4px solid var(--laser)}
+.trk i{position:absolute;top:2px;height:8px;inset-inline-start:0;background-image:linear-gradient(90deg,transparent 0 6px,#0005 6px 8px);background-size:8px 8px}
+.ln span:last-child{text-align:left;color:var(--dim);white-space:nowrap}
+pre.share{text-align:start;white-space:pre-wrap;background:#07051a;padding:10px;font-size:14px}
+</style>
+<div class="modal" id="modal"><div class="card px" id="card"></div></div>
+
+<script src="firebase-config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+{
+/* ---------- עזרים ---------- */
+const nf=n=>n>=1?n.toLocaleString('he-IL',{maximumFractionDigits:1}):String(+n.toPrecision(2));
+const $=id=>document.getElementById(id);
+
+/* טקסט עברי בפיקסלים: רינדור בגודל זעיר + סף אלפא */
+const PT=new Map();
+function ptCanvas(txt,size,col,shadow){
+  const k=txt+'|'+size+col+shadow;if(PT.has(k))return PT.get(k);
+  if(PT.size>400)PT.clear();
+  const c=document.createElement('canvas'),x=c.getContext('2d'),f=`900 ${size}px Rubik, sans-serif`;
+  x.font=f;const w=Math.ceil(x.measureText(txt).width)+3,h=Math.ceil(size*1.35)+2;
+  c.width=w;c.height=h;x.font=f;x.direction='rtl';x.textAlign='right';x.textBaseline='middle';
+  x.fillStyle='#fff';x.fillText(txt,w-2,h/2);
+  const d=x.getImageData(0,0,w,h),p=d.data,[r,g,b]=hex(col),sh=shadow?hex(shadow):null,a0=new Uint8Array(w*h);
+  for(let i=0;i<w*h;i++)a0[i]=p[i*4+3]>105?1:0;
+  for(let i=0;i<w*h;i++){const o=i*4;if(a0[i]){p[o]=r;p[o+1]=g;p[o+2]=b;p[o+3]=255}else if(sh&&i>w&&a0[i-w-1]){p[o]=sh[0];p[o+1]=sh[1];p[o+2]=sh[2];p[o+3]=255}else p[o+3]=0}
+  x.putImageData(d,0,0);PT.set(k,c);return c;
+}
+function hex(h){h=h.replace('#','');return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16))}
+function ptEl(txt,size,scale,col,shadow){const d=document.createElement('div'),fs=Math.round(size*scale*.92),o=Math.max(2,Math.round(fs/14));d.className='pxt';d.textContent=txt;d.style.fontSize=`clamp(18px,${(fs/4.2).toFixed(1)}vw,${fs}px)`;d.style.color=col;d.style.textShadow=`${o}px ${o}px 0 ${shadow||'#000'}`;return d}
+function paintStatic(){}
+
+/* ---------- מאגר ---------- */
+const CATS=[
+ {id:'w',name:'משקל בעלי חיים',unit:'ק"ג',lo:0,limits:[5,10,20,30,50,100,200,300,500,1000,2000],q:'חיה ששוקלת',lim:L=>`עד ${nf(L)} ק"ג`,
+  pool:[['עכבר',0.02],['תרנגולת|עוף',2],['ארנב|ארנבת',2],['חתול|חתול בית',4.5],['שועל',6],['תן',10],['בונה',20],['בבון|קוף',25],['צבי',25],['פינגווין|פינגווין קיסרי',30],['כלב|לברדור',32],['זאב',40],['שימפנזה',50],["צ'יטה|ציטה|ברדלס",54],['עז|תיש',60],['צבוע',62],['נמר|לאופרד',65],['כבשה|כבש',70],['אורנגאוטן|אורנגאוטנג',75],['קנגורו',85],['יגואר',95],['פנדה|פנדה ענקית',110],['יען',120],['חזיר|חזיר בר',150],['דולפין',150],['גורילה',170],['אריה',190],['טיגריס|נמר בנגלי',220],['חמור',250],['דוב גריזלי|גריזלי|דוב חום|דוב',300],['זברה',350],['תנין',410],['דוב קוטב|דוב לבן',450],['סוס',500],['גמל',550],['מוס|איל קורא|אלק',600],['פרה|שור',700],['ביזון|תאו',900],['כריש|כריש לבן',1100],["ג'ירפה|גירפה",1200],['היפופוטם|סוס היאור',1500],['קרנף',2300],['פיל',6000],['לווייתן|לוויתן|לווייתן כחול',150000]]},
+ {id:'b',name:'גובה מבנים',unit:"מ'",lo:0,limits:[50,100,150,200,250,350,450,500,550,600],q:'מבנה שגובהו',lim:L=>`עד ${nf(L)} מטר`,
+  pool:[['הכותל|הכותל המערבי',19],['הבית הלבן',21],['ארמון בקינגהאם',24],['כריסטוס הגואל|ישו בריו',38],['הפנתאון',43],['הקולוסיאום|קולוסיאום',48],['מגדל פיזה|פיזה',56],["טאג' מהאל|טאג מהאל",73],['פסל החירות',93],['ביג בן',96],['הפירמידה|פירמידת גיזה|הפירמידה הגדולה',139],['מגדל שלום',142],['סגרדה פמיליה',172],['ספייס נידל',184],['מגדל עזריאלי|עזריאלי',187],['עזריאלי שרונה|מגדל שרונה',238],['מגדל אייפל|אייפל',330],['מגדל טוקיו',333],['אמפייר סטייט|האמפייר סטייט',443],['מגדלי פטרונס|פטרונס',452],['טאייפה 101|טאיפיי 101',508],['וואן וורלד טרייד סנטר|מגדל החירות|וורלד טרייד סנטר',541],['מגדל CN|סי אן טאוור',553],['מגדל שנגחאי|שנגחאי טאוור',632],['טוקיו סקייטרי|סקייטרי',634],["בורג' ח'ליפה|בורג חליפה|בורג' חליפה|בורג",828]]},
+ {id:'m',name:'שנת יציאה של סרטים',unit:'',lo:1970,limits:[1980,1985,1990,1995,2000,2002,2005,2008,2010,2015,2020],year:1,q:'סרט שיצא',lim:L=>`עד שנת ${L}`,
+  pool:[['הסנדק',1972],['מלתעות',1975],['רוקי',1976],['מלחמת הכוכבים|סטאר וורס|star wars',1977],['שודדי התיבה האבודה|אינדיאנה ג\'ונס|אינדיאנה גונס',1981],['אי.טי.|אי טי|et',1982],['מכסחי השדים|גוסטבסטרס',1984],['בחזרה לעתיד',1985],['פארק היורה|jurassic park',1993],['רשימת שינדלר',1993],['מלך האריות|lion king',1994],['פורסט גאמפ',1994],['צעצוע של סיפור|toy story',1995],['טיטאניק|titanic',1997],['מטריקס|המטריקס|matrix',1999],['החוש השישי',1999],['גלדיאטור',2000],['שרק|shrek',2001],['הארי פוטר|הארי פוטר ואבן החכמים',2001],['שר הטבעות|אחוות הטבעת',2001],['מהיר ועצבני',2001],['ספיידרמן|ספיידר מן',2002],['מוצאים את נמו|נמו',2003],['שודדי הקאריביים|פיראטים של הקאריביים',2003],['האביר האפל|באטמן',2008],['אווטאר|avatar',2009],['למעלה|up',2009],['התחלה|אינספשן|inception',2010],["הנוקמים|אוונג'רס|אוונגרס",2012],['לשבור את הקרח|פרוזן|frozen',2013],['אינטרסטלר',2014],['הקול בראש|inside out',2015],['דדפול',2016],['הפנתר השחור|בלאק פנתר',2018],["ג'וקר|גוקר|joker",2019],['ברבי|barbie',2023],['אופנהיימר',2023]]},
+ {id:'e',name:'אירועים היסטוריים',unit:'',lo:1400,limits:[1500,1800,1850,1900,1920,1950,1970,1980,1990,2000,2010],year:1,q:'אירוע שקרה',lim:L=>`עד שנת ${L}`,
+  pool:[['הדפוס|המצאת הדפוס|גוטנברג',1440],['נפילת קונסטנטינופול|כיבוש קונסטנטינופול',1453],['גילוי אמריקה|קולומבוס',1492],['הכרזת העצמאות האמריקאית|עצמאות ארה"ב',1776],['המהפכה הצרפתית',1789],['תעלת סואץ|פתיחת תעלת סואץ',1869],['המצאת הטלפון|הטלפון',1876],['הנורה|המצאת הנורה',1879],['מגדל אייפל|חנוכת מגדל אייפל',1889],['האולימפיאדה המודרנית|אולימפיאדה',1896],['האחים רייט|הטיסה הראשונה|המטוס הראשון',1903],['תורת היחסות',1905],['ייסוד תל אביב|הקמת תל אביב',1909],['טביעת הטיטאניק|הטיטאניק',1912],['מלחמת העולם הראשונה',1914],['גילוי הפניצילין|פניצילין',1928],['המונדיאל הראשון|מונדיאל',1930],['מלחמת העולם השנייה',1939],['הקמת האו"ם|האו"ם|האום',1945],['הקמת המדינה|קום המדינה|הקמת מדינת ישראל',1948],['מלחמת ששת הימים',1967],['הנחיתה על הירח|נחיתה על הירח|אדם על הירח',1969],['מלחמת יום כיפור',1973],['השלום עם מצרים|הסכם השלום עם מצרים',1979],['נפילת חומת ברלין|חומת ברלין',1989],['האינטרנט|הרשת|www',1991],['גוגל|הקמת גוגל',1998],['ויקיפדיה',2001],['פייסבוק',2004],['יוטיוב',2005],['האייפון|אייפון',2007],['וואטסאפ|ווטסאפ',2009],['בראשית|החללית בראשית',2019],['הקורונה|מגפת הקורונה',2020],['מונדיאל קטאר|המונדיאל בקטאר',2022]]},
+ {id:'p',name:'אוכלוסיית מדינות',unit:'מיליון',lo:0,limits:[1,5,10,20,30,40,50,60,90,100,150,200,300],q:'מדינה שיש בה',lim:L=>`עד ${nf(L)} מיליון תושבים`,
+  pool:[['הוותיקן|ותיקן',0.0008],['מונקו',0.04],['איסלנד',0.39],['קפריסין',1.3],['ניו זילנד',5.3],['נורווגיה',5.6],['פינלנד',5.6],['לבנון',5.8],['דנמרק',6],['סינגפור',6],['שווייץ|שוויץ',9],['אוסטריה',9.2],['הונגריה',9.6],['ישראל',10.1],['יוון',10.3],['פורטוגל',10.5],['שוודיה',10.6],["צ'כיה|צכיה",10.9],['ירדן',11.5],['בלגיה',11.8],['הולנד',18],['אוסטרליה',27.5],['ערב הסעודית|סעודיה',35],['פולין',37],['קנדה',41],['ארגנטינה',46],['ספרד',49],['דרום קוריאה|קוריאה',51.7],['איטליה',59],['צרפת',68.6],['בריטניה|אנגליה|הממלכה המאוחדת',69.5],['גרמניה',83.5],['טורקיה',86],['איראן',91],['מצרים',108],['יפן',123],['מקסיקו',131],['רוסיה',143],['ברזיל',212],['ניגריה',230],['פקיסטן',250],['אינדונזיה',284],['ארצות הברית|ארה"ב|ארהב|אמריקה',342],['סין',1410],['הודו',1460]]},
+ {id:'d',name:'מרחקים מתל אביב',unit:'ק"מ',lo:0,limits:[100,300,500,1000,1500,2500,3000,3500,5000,8000,10000],q:'עיר שנמצאת מתל אביב',lim:L=>`עד ${nf(L)} ק"מ`,
+  pool:[['נתניה',30],['אשדוד',32],['ירושלים',54],['חיפה',85],['באר שבע',95],['טבריה',105],['עמאן',110],['דמשק',210],['ביירות',215],['אילת',285],['לרנקה',330],['קהיר',400],['אנטליה',520],['רודוס',600],['איסטנבול|אסטנבול',1130],['אתונה',1200],['דובאי',2130],['בודפשט',2100],['רומא',2300],['וינה',2380],['ורשה',2500],['פראג',2620],['מוסקבה',2680],['ברלין',2900],['ברצלונה',3010],['פריז|פריס',3290],['אמסטרדם',3330],['מדריד',3580],['לונדון',3590],['דלהי|ניו דלהי',4050],['בנגקוק',7000],["בייג'ינג|בייגינג",7130],['קייפטאון|קייפ טאון',7400],['ניו יורק|ניויורק',9120],['טוקיו',9180],["ריו|ריו דה ז'ניירו",10350],["לוס אנג'לס|לוס אנגלס",12200],['סידני',14200]]},
+ {id:'s',name:'מהירות מרבית',unit:'קמ"ש',lo:0,limits:[10,30,50,80,100,120,200,400,500,1000],q:'משהו שהמהירות המרבית שלו',lim:L=>`עד ${nf(L)} קמ"ש`,
+  pool:[['חילזון|שבלול',0.05],['צב',0.3],['זבוב',8],['אופניים חשמליים|קורקינט',25],['דבורה',25],['פיל',40],['אוסיין בולט|בולט|אדם|בן אדם',44],['כלב',45],['חתול',48],['דולפין',55],['גרייהאונד',70],['יען',70],['קנגורו',71],['כריש מאקו|מאקו',70],['ארנבת|ארנב',72],['אריה',80],['סוס',88],["צ'יטה|ציטה|ברדלס",110],['רכבת|רכבת ישראל',160],['שינקנסן|רכבת קליע',320],['פורמולה 1|פורמולה|מכונית מרוץ',370],['בז|בז נודד',390],['בוגאטי',420],['מטוס|מטוס נוסעים|בואינג',920],['מהירות הקול|הקול',1235],['קונקורד',2180]]},
+ {id:'r',name:'אורך נהרות',unit:'ק"מ',lo:0,limits:[100,300,500,1000,2000,3000,3500,4000,5000],q:'נהר שאורכו',lim:L=>`עד ${nf(L)} ק"מ`,
+  pool:[['הירקון',27],['נחל אלכסנדר|אלכסנדר',32],['נחל שורק|שורק',70],['הקישון',70],['הליטני',170],['הירדן',251],['התמזה',346],['הטיבר',406],['הסן',777],['האלבה',1094],['הריין',1230],['הגנגס',2525],['הדנובה',2850],['ריו גרנדה',3050],['הוולגה',3530],['המיסיסיפי',3730],['הפרת',2800],['החידקל',1850],['המקונג',4350],['היאנגצה',6300],['האמזונס',6400],['הנילוס',6650]]},
+ {id:'h',name:'גובה הרים',unit:"מ'",lo:0,limits:[1000,1500,2000,3000,4000,5000,6000,6500,8000],q:'הר שגובהו',lim:L=>`עד ${nf(L)} מטר`,
+  pool:[['הכרמל',546],['הר תבור|תבור',575],['הר הזיתים',818],['הר כנען',936],['הר רמון|רמון',1037],['הר מירון|מירון',1204],['וזוב',1281],['בן נוויס',1345],['קוסצ\'יושקו|קוסציושקו',2228],['הר סיני|סיני',2285],['החרמון|חרמון',2814],['אולימפוס',2918],['אתנה|אטנה',3357],["פוג'י|פוגי|הר פוג'י",3776],['מאונה קאה',4207],['מטרהורן',4478],['מון בלאן',4806],['אלברוס',5642],["קילימנג'רו|קילימנגרו",5895],['דנאלי|מקינלי',6190],['אקונקגואה',6961],['K2|קיי 2|קיי טו',8611],['אוורסט|האוורסט|אברסט',8849]]},
+ {id:'l',name:'תוחלת חיים',unit:'שנים',lo:0,limits:[5,10,20,30,50,70,100],q:'בעל חיים שחי בדרך כלל',lim:L=>`עד ${nf(L)} שנים`,
+  pool:[['זבוב',0.08],['פרפר',0.1],['עכבר',2],['אוגר|האמסטר',2.5],['זאב',8],['תרנגולת',8],['ארנב|ארנבת',9],['כלב',12],['דג זהב',12],['אריה',13],['נמר',14],['חתול',15],['פרה',20],['זברה',25],['דוב',25],['סוס',28],['שימפנזה',40],['דולפין',40],['גורילה',40],['גמל',45],['תוכי|מקאו',60],['פיל',65],['תנין',70],['צב|צב ענק',150],['לווייתן|לוויתן',200],['כריש גרינלנדי',400]]},
+ {id:'a',name:'שטח מדינות',unit:'אלף קמ"ר',lo:0,limits:[10,50,100,300,400,600,1000,3000,8000,9700],q:'מדינה ששטחה',lim:L=>`עד ${nf(L)} אלף קמ"ר`,
+  pool:[['הוותיקן|ותיקן',0.00044],['מונקו',0.002],['מלטה',0.32],['סינגפור',0.73],['קפריסין',9.3],['לבנון',10.5],['ישראל',22],['בלגיה',30.5],['שווייץ|שוויץ',41.3],['הולנד',41.5],['דנמרק',43],['אירלנד',70],['אוסטריה',84],['ירדן',89],['פורטוגל',92],['הונגריה',93],['איסלנד',103],['יוון',132],['סוריה',185],['בריטניה|אנגליה|הממלכה המאוחדת',243],['איטליה',301],['פולין',313],['גרמניה',357],['יפן',378],['נורווגיה',385],['שוודיה',450],['ספרד',506],['צרפת',552],['טורקיה',784],['מצרים',1010],['דרום אפריקה',1220],['מקסיקו',1964],['ערב הסעודית|סעודיה',2150],['ארגנטינה',2780],['הודו',3287],['אוסטרליה',7690],['ברזיל',8516],['סין',9600],['ארצות הברית|ארה"ב|ארהב|אמריקה',9830],['קנדה',9985],['רוסיה',17100]]},
+ {id:'y',name:'שנת לידה של מפורסמים',unit:'',span:80,limits:[1600,1700,1800,1850,1880,1900,1930,1950,1960,1980,1990],year:1,q:'אדם מפורסם שנולד',lim:L=>`עד שנת ${L}`,
+  pool:[['קולומבוס|כריסטופר קולומבוס',1451],["לאונרדו דה וינצ'י|דה וינצ'י|דה וינצי|לאונרדו",1452],['קופרניקוס',1473],['שייקספיר|שקספיר|ויליאם שייקספיר',1564],['גלילאו|גלילאו גליליי',1564],['ניוטון|אייזק ניוטון',1643],['באך|בך|יוהאן סבסטיאן באך',1685],['מוצרט',1756],['נפוליאון|נפוליאון בונפרטה',1769],['בטהובן',1770],['דרווין|דארווין|צ\'רלס דרווין',1809],['לינקולן|אברהם לינקולן',1809],['תומאס אדיסון|אדיסון',1847],['ואן גוך|ון גוך|וינסנט ואן גוך',1853],['ניקולה טסלה|טסלה',1856],['פרויד|זיגמונד פרויד',1856],['הרצל|בנימין זאב הרצל|חוזה המדינה',1860],['מרי קירי|קירי',1867],["צ'רצ'יל|צרציל|וינסטון צ'רצ'יל",1874],['איינשטיין|אלברט איינשטיין|אינשטיין',1879],['פיקאסו|פבלו פיקאסו',1881],['בן גוריון|דוד בן גוריון',1886],["צ'רלי צ'פלין|צ'פלין|צפלין",1889],['גולדה מאיר|גולדה',1898],['ג\'ון קנדי|קנדי',1917],['נלסון מנדלה|מנדלה',1918],['יצחק רבין|רבין',1922],['שמעון פרס|פרס',1923],['מרילין מונרו|מונרו',1926],['מרטין לותר קינג',1929],['אנה פרנק',1929],['אודרי הפבורן',1929],['אלביס|אלביס פרסלי',1935],['אריק איינשטיין',1939],["ג'ון לנון|לנון",1940],['אופרה וינפרי|אופרה',1954],["סטיב ג'ובס|ג'ובס|גובס",1955],['ביל גייטס|גייטס',1955],["מייקל ג'קסון|מייקל גקסון",1958],['מדונה',1958],["מייקל ג'ורדן|ג'ורדן",1963],['בראד פיט',1963],['אילון מאסק|מאסק|אלון מאסק',1971],['ליאונרדו דיקפריו|דיקפריו|דיקפריו',1974],['ביונסה',1981],['מארק צוקרברג|צוקרברג',1984],["לברון ג'יימס|לברון",1984],['כריסטיאנו רונאלדו|רונאלדו',1985],['גל גדות',1985],['יוסיין בולט|בולט',1986],['ליונל מסי|מסי',1987],['טיילור סוויפט|טיילור סוויפט|סוויפט',1989],['עומר אדם',1993],["ג'סטין ביבר|ביבר",1994],['נועה קירל|קירל',2001],['בילי אייליש|אייליש',2001]]},
+ {id:'c',name:'שנת ייסוד חברות',unit:'',span:60,limits:[1900,1940,1960,1970,1980,1995,2000,2005,2010],year:1,q:'חברה שנוסדה',lim:L=>`עד שנת ${L}`,
+  pool:[['נוקיה',1865],['נינטנדו',1889],['קוקה קולה|קולה',1892],['פפסי',1893],['פורד',1903],['IBM|איי בי אם',1911],['ב.מ.וו|bmw|במוו',1916],['דיסני|וולט דיסני',1923],['מרצדס',1926],['תנובה',1926],['לגו',1932],['טויוטה',1937],['סמסונג',1938],["מקדונלד'ס|מקדונלדס|מקדונלד",1940],['איקאה',1943],['סוני',1946],['פרארי',1947],['H&M|אייץ אנד אם',1947],['אל על',1948],['אדידס',1949],['KFC|קנטאקי',1952],['דומינוס',1960],['נייקי|נייק',1964],['אינטל',1968],['סטארבקס',1971],['מיקרוסופט',1975],['זארה',1975],['אפל',1976],["צ'ק פוינט|צקפוינט",1993],['אמזון',1994],['נטפליקס',1997],['גוגל',1998],['מובילאיי',1999],['טסלה',2003],['פייסבוק|מטא',2004],['יוטיוב',2005],['טוויטר|x',2006],['ספוטיפיי',2006],['וויז|ווייז|waze',2006],['איירבנב|airbnb',2008],['אובר',2009],['אינסטגרם',2010],['זום',2011],["סנאפצ'ט|סנאפצט",2011],['OpenAI|אופן איי איי',2015],['דיסקורד',2015],['טיקטוק',2016]]},
+ {id:'k',name:'קוטר גרמי שמיים',unit:'ק"מ',lo:0,limits:[3000,5000,7000,10000,13000,50000,60000],q:'גרם שמיים שקוטרו',lim:L=>`עד ${nf(L)} ק"מ`,
+  pool:[['פובוס',22],['אנקלדוס',504],['קרס|סרס',940],['פלוטו',2377],['אירופה',3122],['הירח|ירח',3475],['כוכב חמה|מרקורי|חמה',4879],['טיטאן',5150],['גנימד',5268],['מאדים|מארס',6779],['נוגה|ונוס',12104],['כדור הארץ|הארץ|ארץ',12742],['נפטון',49244],['אורנוס',50724],['שבתאי|סטורן',116460],['צדק|יופיטר',139820],['השמש|שמש',1392700]]},
+ {id:'t',name:'אוכלוסיית ערים',unit:'מיליון',lo:0,limits:[0.5,1,2,3,5,8,10,15],q:'עיר שיש בה',lim:L=>`עד ${nf(L)} מיליון תושבים`,
+  pool:[['אילת',0.05],['באר שבע',0.21],['נתניה',0.23],['ונציה',0.25],['חיפה',0.29],['תל אביב',0.48],['אתונה',0.65],['אמסטרדם',0.93],['ירושלים',1],['פראג',1.4],['ברצלונה',1.7],['וינה',2],['פריז|פריס',2.1],['שיקגו',2.7],['רומא',2.8],['מדריד',3.4],['דובאי',3.7],["לוס אנג'לס|לוס אנגלס",3.8],['ברלין',3.8],['סידני',5.3],['סינגפור',6],["ריו|ריו דה ז'ניירו",6.2],['הונג קונג',7.5],['ניו יורק|ניויורק',8.3],['לונדון',8.9],['מקסיקו סיטי',9.2],['קהיר',10],['בנגקוק',10.5],['סאו פאולו',11.5],['מומבאי',12.5],['מוסקבה',13],['טוקיו',14],['לאגוס',15],['איסטנבול|אסטנבול',15.7],["בייג'ינג|בייגינג",21.5],['שנגחאי',24.9]]},
+];
+const POOLN=CATS.reduce((a,c)=>a+c.pool.length,0),TOTAL_Q=CATS.reduce((a,c)=>a+c.limits.length,0);
+
+/* ---------- התאמת טקסט חופשי ---------- */
+const FIN={'ך':'כ','ם':'מ','ן':'נ','ף':'פ','ץ':'צ'};
+const norm=s=>s.toLowerCase().replace(/[֑-ׇ]/g,'').replace(/["'׳״`\-־().,!?]/g,'').replace(/[ךםןףץ]/g,m=>FIN[m]).replace(/\s+/g,' ').trim().split(' ').map(w=>w.length>3&&w[0]==='ה'?w.slice(1):w).join(' ');
+function lev(a,b){const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,i)=>i);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+for(const c of CATS)for(const it of c.pool){it.name=it[0].split('|')[0];it.keys=it[0].split('|').map(norm)}
+function findAnswer(txt,c){
+  const q=norm(txt);if(!q)return null;
+  for(const it of c.pool)if(it.keys.includes(q))return it;
+  if(q.length>=3){let best=null,bl=1e9;for(const it of c.pool)for(const k of it.keys)if((k.startsWith(q)||k.split(' ').includes(q)||(k.length>=3&&q.includes(k)))&&k.length<bl){best=it;bl=k.length}if(best)return best}
+  let best=null,bd=1e9;for(const it of c.pool)for(const k of it.keys){const tol=k.length>=7?2:k.length>=4?1:0;if(!tol)continue;const d=lev(q,k);if(d<=tol&&d<bd){bd=d;best=it}}
+  return best;
+}
+
+/* ---------- RNG ---------- */
+const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const dayNo=()=>{const d=new Date(),s=new Date(2026,11,9);return Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-s)/864e5)+1};
+const shuffle=(a,r)=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const makeRounds=(n,rng)=>shuffle(CATS.slice(),rng).slice(0,n).map(c=>{const L=c.limits[Math.floor(rng()*c.limits.length)];return{c,L,lo:c.span?L-c.span:c.lo}});
+
+/* ---------- סאונד 8-ביט ---------- */
+let AC=null,muted=false;
+const ac=()=>{if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC};
+function tone(f,d,type='square',g=.06,f2,delay=0){const a=ac();if(!a||muted)return;const o=a.createOscillator(),v=a.createGain(),t=a.currentTime+delay;o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);v.gain.setValueAtTime(g,t);v.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(v).connect(a.destination);o.start(t);o.stop(t+d+.02)}
+function noise(d,freq,g=.2,type='bandpass'){const a=ac();if(!a||muted)return;const b=a.createBuffer(1,a.sampleRate*d,a.sampleRate),x=b.getChannelData(0);let h=0;for(let i=0;i<x.length;i++){if(i%6===0)h=Math.random()*2-1;x[i]=h}const s=a.createBufferSource(),fl=a.createBiquadFilter(),v=a.createGain(),t=a.currentTime;s.buffer=b;fl.type=type;fl.frequency.value=freq;v.gain.setValueAtTime(.0001,t);v.gain.exponentialRampToValueAtTime(g,t+.06);v.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(fl).connect(v).connect(a.destination);s.start(t)}
+const SFX={
+  tick:()=>tone(1760,.03,'square',.025),
+  key:()=>tone(900+Math.random()*300,.02,'square',.015),
+  err:()=>{tone(220,.12,'square',.06);tone(160,.16,'square',.06,null,.12)},
+  engine:()=>{tone(55,.7,'sawtooth',.1,200);tone(110,.5,'square',.03,300)},
+  brake:d=>noise(d,3000,.08),
+  heart:()=>{tone(60,.15,'triangle',.5);tone(52,.18,'triangle',.4,null,.18)},
+  edge:()=>[1047,1319,1568,2093].forEach((f,i)=>tone(f,.18,'square',.05,null,i*.07)),
+  calm:()=>{tone(523,.15,'square',.04);tone(659,.2,'square',.04,null,.12)},
+  fall:()=>{tone(1400,1.1,'square',.04,120);setTimeout(()=>noise(.8,250,.5,'lowpass'),1050)}
+};
+
+/* ---------- סצנת פיקסלים ---------- */
+const cv=$('cv'),ctx=cv.getContext('2d'),stage=$('stage');
+const buf=document.createElement('canvas'),b=buf.getContext('2d');
+const W=320,START=46,EDGE=262,CW=24,PXS=4;let H=160,ROAD=106;
+const SPR=["........cccccccc........",".......cwwwwkwwwwc......","......cwwwwwkwwwwwc.....","..ccccckkkkkkkkkkkkcccc.","rkkkkkkkkkkkkkkkkkkkkkky","rkkkkkkkkkkkkkkkkkkkkkky","kkkttttkkkkkkkkkttttkkk.","...tggt.........tggt....","...tttt.........tttt...."];
+const PAL={k:'#0a0916',c:'#7cf3ff',w:'#2c3f78',r:'#ff2a3d',y:'#fff3b0',t:'#000000',g:'#6b6690'};
+function sprite(mode){const c=document.createElement('canvas');c.width=CW+2;c.height=SPR.length+2;const x=c.getContext('2d');
+  const on=(i,j)=>SPR[j]&&SPR[j][i]&&SPR[j][i]!=='.';
+  if(mode==='gold'){x.fillStyle='#ffc93c';for(let j=-1;j<=SPR.length;j++)for(let i=-1;i<=CW;i++)if(!on(i,j)&&(on(i-1,j)||on(i+1,j)||on(i,j-1)||on(i,j+1)))x.fillRect(i+1,j+1,1,1)}
+  SPR.forEach((row,j)=>[...row].forEach((ch,i)=>{if(ch==='.')return;x.fillStyle=mode==='ghost'?(ch==='t'||ch==='g'?'#5a4fa0':'#9d92ff'):(mode==='gold'&&ch==='c'?'#ffc93c':PAL[ch]);x.fillRect(i+1,j+1,1,1)}));return c}
+const CAR=sprite(),CARG=sprite('gold'),GHOST=sprite('ghost');
+const SKY=['#0b0726','#120a33','#190e40','#21124d','#2a1660','#341a6b','#3d1d74','#43207a'];
+const stars=Array.from({length:70},()=>[Math.random()*W|0,Math.random()*95|0,Math.random()<.2?2:1,Math.random()*6]);
+let CSSW=1000;function fit(){const r=stage.getBoundingClientRect();if(r.width<20||r.height<10)return;CSSW=r.width||1000;H=Math.round(W*r.height/r.width);ROAD=Math.round(H*.66);buf.width=W;buf.height=H;cv.width=W*PXS;cv.height=H*PXS}
+const ro=new ResizeObserver(fit);ro.observe(stage);
+
+const S={mode:'idle',carX:START,carY:0,rot:0,flash:0,shake:0,parts:[],ghosts:[],round:null,anim:null,tf:1,aura:false,dark:0,zoom:1,focus:W/2,puff:null,label:null,labelCol:'#ffffff'};
+const R0=Math.round;
+let LBL=[];function txt(t,x,y,col,size=8){LBL.push([t,x,y,col,size])}
+function car(x,y,rot,spr,alpha=1){b.save();b.globalAlpha=alpha;b.translate(R0(x-CW/2),R0(y-5));if(rot)b.rotate(rot);b.drawImage(spr,-CW/2-1,-5);b.restore()}
+function lights(x,y,flick){const f=flick?(Math.random()<.35?.2:1):1;for(let d=0;d<64;d+=1){const h=1+R0(d*.28),a=.32*(1-d/64)*f;if((d&1)&&d>30)continue;b.fillStyle=`rgba(255,243,176,${a})`;b.fillRect(R0(x+d),R0(y-5-h*.7),1,h)}}
+
+function frame(ts){
+  const t=ts/1000;requestAnimationFrame(frame);stepAnim(ts);
+  b.imageSmoothingEnabled=false;LBL=[];
+  const bh=Math.ceil(ROAD/SKY.length);SKY.forEach((c,i)=>{b.fillStyle=c;b.fillRect(0,i*bh,W,bh)});b.fillStyle=SKY[7];b.fillRect(0,ROAD-4,W,H);
+  for(const s of stars){if(Math.sin(t*1.3+s[3])<-.6)continue;b.fillStyle=s[2]>1?'#fff3b0':'#ffffff';b.fillRect(s[0],s[1],s[2]>1?1:1,1);if(s[2]>1){b.fillRect(s[0]-1,s[1],3,1);b.fillRect(s[0],s[1]-1,1,3)}}
+  for(let y=-7;y<=7;y++)for(let x=-7;x<=7;x++){if(x*x+y*y<=49){const cut=(x-3)**2+(y+2)**2<=40;if(!cut){b.fillStyle='#f4ead8';b.fillRect(44+x,24+y,1,1)}}}
+  b.fillStyle='#24124f';for(let x=0;x<W;x+=4){const h=R0(14+10*Math.abs(Math.sin(x*.045))+5*Math.abs(Math.sin(x*.13)));b.fillRect(x,ROAD-h,4,h+6)}
+  const AB=['#1a0b3d','#140932','#0f0726','#0a051b','#060312','#030208'];const ah=Math.ceil((H-ROAD)/AB.length);AB.forEach((c,i)=>{b.fillStyle=c;b.fillRect(EDGE-20,ROAD+i*ah,W,ah+1)});
+  b.fillStyle='#050409';b.fillRect(W-14,ROAD+14,14,H);b.fillRect(W-18,ROAD+24,4,H);
+  if(S.puff){const p=S.puff;p.t+=.016;b.fillStyle=p.t<1.2?'#8b84b8':'#5a548a';for(let i=0;i<6;i++){const r=R0(3+p.t*6+i%3);b.fillRect(R0(p.x+(i-3)*5-r/2),R0(H-6-p.t*4-(i%2)*4-r/2),r,r)}}
+  if(S.dark>0){b.fillStyle=`rgba(0,0,0,${S.dark})`;b.fillRect(0,0,W,H)}
+  for(let y=ROAD;y<H;y++){const o=R0(2*Math.sin(y*.5)-(y-ROAD)*.14+(y%5===0?1:0));b.fillStyle='#050409';b.fillRect(0,y,EDGE+o,1)}
+  b.fillStyle='#1d1a33';b.fillRect(0,ROAD,EDGE,2);b.fillStyle='#57507f';for(let x=2;x<EDGE-6;x+=8)b.fillRect(x,ROAD+1,4,1);
+  const span=EDGE-START;
+  b.fillStyle='#ff2a3d55';b.fillRect(R0(START+span*.8),ROAD,R0(span*.2),2);
+  if(S.round){const {c,L,lo}=S.round;for(const k of[0,.25,.5]){const x=R0(START+span*k);b.fillStyle='#a79fd0';b.fillRect(x,ROAD+3,1,2);const v=lo+(L-lo)*k;txt(c.year?String(R0(v)):nf(+v.toPrecision(3)),x,ROAD+10,'#a79fd0',7)}
+    txt('80%',R0(START+span*.8),ROAD+10,'#ff8a95',7);
+    txt((c.year?String(L):nf(L))+(c.unit?' '+c.unit:''),EDGE,ROAD-41,'#ff6b78',8)}
+  const on=Math.sin(t*9)>-.3;b.fillStyle='#ff2a3d33';b.fillRect(EDGE-1,ROAD-33,3,34);b.fillStyle=on?'#ff2a3d':'#c51d2d';b.fillRect(EDGE,ROAD-33,1,34);b.fillStyle='#ffd0d5';if(on)b.fillRect(EDGE,ROAD-33+((t*40|0)%34),1,2);
+  b.fillStyle='#3a3360';b.fillRect(EDGE-2,ROAD-35,5,3);
+  for(const g of S.ghosts)car(g,ROAD,0,GHOST,.45);
+  const jig=(S.mode==='ask'&&((t*24|0)%2))?-1:0;
+  if(S.carY<40)lights(S.carX,ROAD+S.carY+jig,S.mode==='ask'&&S.tf<.35);
+  car(S.carX,ROAD+S.carY+jig,S.rot,S.aura?CARG:CAR);
+  for(let i=S.parts.length-1;i>=0;i--){const p=S.parts[i];p.x+=p.vx;p.y+=p.vy;p.vy+=p.g;p.life-=.025;if(p.life<=0){S.parts.splice(i,1);continue}b.fillStyle=p.c;b.fillRect(R0(p.x),R0(p.y),p.r,p.r)}
+  if(S.label)txt(S.label,Math.min(S.carX-CW/2,EDGE+24),R0(ROAD+S.carY-20),S.labelCol,9);
+  // העתקה מוגדלת לפיקסלים גדולים + זום
+  ctx.imageSmoothingEnabled=false;ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle='#000';ctx.fillRect(0,0,cv.width,cv.height);
+  let sx=0,sy=0;if(S.shake>0){S.shake-=.016;sx=R0((Math.random()-.5)*S.shake*12)*PXS;sy=R0((Math.random()-.5)*S.shake*12)*PXS}
+  const z=S.zoom,sw=W/z,sh=H/z,cx=Math.max(0,Math.min(W-sw,S.focus-sw/2)),cy=Math.max(0,Math.min(H-sh,ROAD-12-sh*.55));
+  ctx.drawImage(buf,cx,cy,sw,sh,sx,sy,cv.width,cv.height);
+  const kx=cv.width/sw,ky=cv.height/sh;ctx.textAlign='center';ctx.textBaseline='middle';ctx.direction='rtl';ctx.lineJoin='round';
+  for(const[t,x,y,col,size]of LBL){const fs=Math.round(Math.max(size*PXS*1.05*Math.min(z,1.4),(size>8?14:12)*cv.width/CSSW));ctx.font=`900 ${fs}px Rubik, sans-serif`;const X=(x-cx)*kx+sx,Y=(y-cy)*ky+sy;ctx.lineWidth=Math.max(4,fs*.28);ctx.strokeStyle='#05030f';ctx.strokeText(t,X,Y);ctx.fillStyle=col;ctx.fillText(t,X,Y)}
+  if(S.flash>0){S.flash-=.03;ctx.fillStyle=`rgba(255,201,60,${Math.max(0,S.flash)*.5})`;ctx.fillRect(0,0,cv.width,cv.height)}
+}
+
+/* ---------- אנימציית הבלימה ---------- */
+const ease3=x=>1-(1-x)**3,ease5=x=>1-(1-x)**5;
+function stepAnim(ts){
+  const A=S.anim;if(!A||A.done)return;
+  const t=(ts-(A.t0??=ts))/1000,{c}=S.round;
+  const fmt=v=>(c.year?String(R0(v)):nf(+(+v).toPrecision(3)))+(c.unit?' '+c.unit:'');
+  if(!A.bust){
+    const k=Math.min(1,t/A.dur),e=A.r>.85?ease5(k):ease3(k);
+    S.carX=START+(A.target-START)*e;
+    const sp=A.r>.85?4*(1-k)**4:2.5*(1-k)**2;
+    if(k>.2&&sp>.04&&Math.random()<sp*1.3)spark(S.carX-CW+4,sp,A.r>.6);
+    const close=Math.max(0,(A.r-.6)/.4);S.zoom=1+1.1*close*e;S.focus=W/2+(S.carX-12-W/2)*e;S.dark=.3*close*e;
+    S.label=fmt(A.from+(A.val-A.from)*e);
+    if(A.r>.9&&!A.hb&&k>.3){A.hb=1;SFX.heart()}
+    if(k>=1){A.done=1;finish()}
+  }else{
+    const t1=1.5;
+    if(t<t1){const e=t/t1;S.carX=START+(EDGE-START+6)*(e*e*.4+e*.6);if(Math.random()<.8)spark(S.carX-CW+4,1.6,true);S.label=fmt(A.from+(A.val-A.from)*Math.min(1,(S.carX-START)/(EDGE-START)));S.zoom=1+.5*e;S.focus=W/2+(S.carX-W/2)*e;S.dark=.25*e}
+    else{const u=t-t1;S.carX=EDGE+6+80*u;S.carY=-40*u+110*u*u;S.rot=Math.min(1.6,u*1.7);S.label=fmt(A.val);S.labelCol='#ff6b78';
+      if(!A.sfx){A.sfx=1;SFX.fall()}
+      if(ROAD+S.carY>H+14){A.done=1;S.puff={x:Math.min(W-30,S.carX-8),t:0};S.shake=.5;finish()}}
+  }
+}
+function spark(x,sp,hot){for(let i=0;i<2;i++)S.parts.push({x,y:ROAD-1,vx:-Math.random()*1.4*sp-.3,vy:-Math.random()*1.1-.2,g:.08,r:1,life:1,c:hot?(Math.random()<.5?'#ffc93c':'#ff8a2a'):'#ffe2b0'});if(Math.random()<.35)S.parts.push({x,y:ROAD-3,vx:-Math.random()*.5,vy:-Math.random()*.3,g:-.004,r:2+(Math.random()*2|0),life:.8,c:'#8e86b8aa'})}
+
+/* ---------- אונליין (Firebase): סטטיסטיקה מצטברת ---------- */
+let FS=null;const QS={};
+const qkey=R=>R.c.id+'_'+String(R.L).replace('.','p');
+const H10=['h0','h1','h2','h3','h4','h5','h6','h7','h8','h9'],BW=250,NB=40;
+try{
+  const cfg=window.FIREBASE_CONFIG;
+  if(window.firebase&&cfg&&cfg.projectId&&!/YOUR_/.test(cfg.projectId)){firebase.initializeApp(cfg);FS=firebase.firestore();const el=$('hOnline');el.hidden=false;el.textContent='אונליין'}
+}catch(e){FS=null}
+function loadQ(R){if(!FS)return;const k=qkey(R);FS.collection('q').doc(k).get().then(d=>{QS[k]=d.exists?d.data():{n:0}}).catch(()=>{})}
+function pushQ(R,r,bust){if(!FS)return;const inc=firebase.firestore.FieldValue.increment,u={n:inc(1),b:inc(bust?1:0),s:inc(bust?0:+r.toFixed(3))};if(!bust)u[H10[Math.min(9,Math.floor(r*10))]]=inc(1);FS.collection('q').doc(qkey(R)).set(u,{merge:true}).catch(()=>{})}
+/* מחזיר את ההתפלגות של האחרים (לפני שהתוצאה שלך נכנסת), ואז שומר את שלך */
+function pushGame(daily,score){
+  if(!FS)return Promise.resolve(null);
+  const id=daily?String(dayNo()):'practice',ref=FS.collection('d').doc(id);
+  return ref.get().then(d=>{
+    const x=d.exists?d.data():{n:0},others=[];
+    for(let i=0;i<NB;i++){const c=Math.min(400,x['b'+i]||0);for(let j=0;j<c;j++)others.push(i*BW+BW/2)}
+    const once=daily?'okk-sent-'+id:null;
+    if(!once||!store(once)){const inc=firebase.firestore.FieldValue.increment,u={n:inc(1),sum:inc(score)};u['b'+Math.min(NB-1,Math.floor(score/BW))]=inc(1);ref.set(u,{merge:true}).catch(()=>{});if(once)store(once,score)}
+    return{others,n:x.n||0,mean:x.n?(x.sum||0)/x.n:0};
+  }).catch(()=>null);
+}
+
+/* ---------- מהלך המשחק ---------- */
+const G={rounds:[],i:0,score:0,streak:0,res:[],daily:false,timer:null,left:20,locked:false,sel:null,mult:1};
+const N=7,TIME=20;
+function store(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
+$('timer').innerHTML='<i></i>'.repeat(TIME);
+
+function startGame(daily){
+  ac();G.daily=daily;G.i=0;G.score=0;G.streak=0;G.res=[];
+  G.rounds=makeRounds(N,daily?mulberry(dayNo()*9973+17):mulberry(Date.now()%1e9));
+  $('modal').hidden=true;$('panel').hidden=false;$('layout').classList.add('playing');fit();$('hScore').textContent=0;nextRound();
+}
+function nextRound(){
+  const R=G.rounds[G.i];Object.assign(S,{round:R,mode:'ask',carX:START,carY:0,rot:0,zoom:1,dark:0,focus:W/2,ghosts:[],puff:null,label:null,labelCol:'#ffffff',anim:null});
+  G.mult=G.streak>=2?2:1;S.aura=G.mult>1;$('hStreak').hidden=G.mult<2;
+  loadQ(R);$('hRound').textContent=`סיבוב ${G.i+1}/${N}`;$('qCat').textContent=R.c.name+(G.daily?` · האתגר היומי #${dayNo()}`:' · אימון');
+  const q=$('qText');q.innerHTML='';q.append(ptEl(R.c.q,11,2.5,'#efeaff','#3a2f7a'),ptEl(R.c.lim(R.L),12,3,'#ff2a3d','#5a0610'));
+  $('ov').innerHTML='';$('msg').textContent='';$('nextBtn').hidden=true;
+  $('ans').value='';$('ans').disabled=false;$('goBtn').disabled=false;G.locked=false;
+  G.left=TIME;S.tf=1;paintTimer();clearInterval(G.timer);
+  G.timer=setInterval(()=>{G.left-=.1;S.tf=G.left/TIME;const whole=Math.abs(G.left-R0(G.left))<.05;if(whole){paintTimer();if(G.left>0)SFX.tick()}if(G.left<=0)submit(null)},100);
+  $('ans').focus({preventScroll:true});
+}
+function paintTimer(){const n=Math.ceil(G.left),col=n>11?'#ffffff':n>6?'#ff8a2a':'#ff2a3d';[...$('timer').children].forEach((el,i)=>{el.classList.toggle('off',i>=n);el.style.background=i<n?col:''})}
+function submit(it){
+  if(G.locked)return;const R=G.rounds[G.i];
+  if(it===undefined){
+    const v=$('ans').value.trim();if(!v)return;
+    it=findAnswer(v,R.c);
+    if(!it){SFX.err();$('msg').textContent=`לא מכיר את "${v}" בקטגוריה הזאת. נסו שם אחר.`;const f=$('form');f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake');$('ans').select();return}
+  }
+  G.locked=true;clearInterval(G.timer);$('ans').disabled=true;$('goBtn').disabled=true;
+  if(it===null){G.res.push({r:0,bust:true,pts:0});G.streak=0;showOv([['המנוע כבה',16,'#ff2a3d']],'נגמר הזמן · 0 נק\'');SFX.fall();reveal(null);done();return}
+  G.sel=it;$('ans').value=it.name;
+  const v=it[1],bust=v>R.L,r=Math.max(0,Math.min(1,(v-R.lo)/(R.L-R.lo)));
+  S.mode='drive';SFX.engine();setTimeout(()=>SFX.brake(bust?1.4:r>.85?3:2),350);
+  S.anim={bust,r,val:v,from:R.c.year?R.lo:0,target:START+(EDGE-START)*r,dur:r>.85?3.4:2.3};
+}
+function showOv(big,sub,sub2){const o=$('ov');o.innerHTML='';const sc=innerWidth<600?2.5:4;for(const[t,s,c]of big)o.append(ptEl(t,s,sc,c,'#000000'));if(sub){const d=document.createElement('div');d.className='sub';d.textContent=sub;o.append(d)}if(sub2){const d=document.createElement('div');d.className='sub';d.style.fontSize='13px';d.textContent=sub2;o.append(d)}}
+function finish(){
+  const R=G.rounds[G.i],A=S.anim,it=G.sel;let pts=0,big,sub;
+  if(A.bust){G.streak=0;big=['BUST',16,'#ff2a3d'];sub=`${it.name} עבר את הגבול · 0 נק'`}
+  else{
+    pts=R0(100+700*A.r**1.5);
+    if(A.r>=.92){pts+=200;big=['ON THE EDGE!',13,'#ffc93c'];S.flash=1;S.shake=.5;SFX.edge()}
+    else if(A.r>=.8){big=['DANGER ZONE',13,'#ff8a2a'];SFX.edge()}
+    else if(A.r<.4){big=['יצאת פחדן',14,'#7cf3ff'];SFX.calm()}
+    else{big=['עצירה בטוחה',14,'#7cf3ff'];SFX.calm()}
+    pts*=G.mult;G.streak=A.r>=.8?G.streak+1:0;
+    sub=`${it.name} · ${R0(A.r*100)}% מהדרך · +${pts} נק'${G.mult>1?' (×2)':''}`;
+  }
+  G.score+=pts;$('hScore').textContent=G.score;G.res.push({r:A.r,bust:A.bust,pts});
+  const key=qkey(R);let line;
+  const Q=FS?QS[key]:null;
+  if(FS){
+    const n=Q?Q.n||0:-1;
+    if(n<0)line='לא הצלחתי לטעון את תוצאות השחקנים כרגע. התוצאה שלך נשמרה.';
+    else if(!n)line='אתה הראשון שעונה על השאלה הזאת! התוצאה שלך נשמרה להשוואה.';
+    else{const flew=Q.b||0,safe=n-flew,mine=Math.min(9,Math.floor(A.r*10));let behind=0;if(!A.bust){for(let i=0;i<mine;i++)behind+=Q[H10[i]]||0;behind+=(Q[H10[mine]]||0)/2}
+      const avg=safe?R0((Q.s||0)/safe*100):0;
+      line=`${n} משחקים בשאלה הזאת: ${R0(flew/n*100)}% עפו מהצוק${A.bust?'':`, ${R0(behind/n*100)}% עצרו מאחוריך`}${safe?` · עצירה ממוצעת ${avg}%`:''}`;
+      S.ghosts=[];H10.forEach((h,i)=>{const c=Math.min(2,Q[h]||0);for(let j=0;j<c;j++)S.ghosts.push(START+(EDGE-START)*((i+.3+j*.4)/10))})}
+  }else{
+    const below=R.c.pool.filter(x=>x[1]<=R.L),bots=Array.from({length:24},()=>Math.random()<.3?{r:1.1}:{r:Math.max(0,(below[Math.floor(Math.random()*below.length)][1]-R.lo)/(R.L-R.lo))});
+    const flew=bots.filter(x=>x.r>1).length,behind=A.bust?0:bots.filter(x=>x.r<=1&&x.r<A.r).length;
+    S.ghosts=bots.filter(x=>x.r<=1).slice(0,8).map(x=>START+(EDGE-START)*x.r);
+    line=`(לא מחובר) מתוך 24 נהגי־בוט: ${R0(flew/24*100)}% עפו מהצוק${A.bust?'':`, ${R0(behind/24*100)}% עצרו מאחוריך`}`;
+  }
+  pushQ(R,A.r,A.bust);
+  showOv([big],sub,line);
+  reveal(it);done();
+}
+function done(){S.mode='done';$('nextBtn').textContent=G.i+1<N?'לסיבוב הבא':'לתוצאה הסופית';$('nextBtn').hidden=false;$('nextBtn').focus({preventScroll:true})}
+function reveal(it){
+  const R=G.rounds[G.i],c=R.c,f=x=>(c.year?x[1]:nf(x[1]))+(c.unit?' '+c.unit:'');
+  const top=c.pool.filter(x=>x[1]<=R.L).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  const m=$('msg');m.innerHTML='';
+  const add=(t,bold)=>{const s=document.createElement(bold?'b':'span');s.textContent=t;m.append(s)};
+  if(it){add(it.name,1);add(`: ${f(it)}. `)}
+  add('הכי קרוב לקצה שאפשר היה: ');add(top.map(x=>`${x.name} (${f(x)})`).join(', '),1);add('.');
+}
+function renderDist(me,daily,data){
+  const box=$('dist');box.innerHTML='';
+  const say=t=>{const p=document.createElement('p');p.textContent=t;box.append(p)};
+  if(!FS){say('התפלגות התוצאות מופיעה כשמשחקים מחוברים.');return}
+  if(data===undefined){say('טוען את התפלגות השחקנים…');return}
+  if(!data){say('לא הצלחתי לטעון את התפלגות השחקנים כרגע.');return}
+  const label=daily?'לעומת השחקנים באתגר היומי של היום':'לעומת כל משחקי האימון';
+  let others=data.others.filter(x=>typeof x==='number'&&isFinite(x));
+  const n=others.length;
+  if(!n){say(daily?'אתה הראשון שמשחק היום! העקומה תופיע כשעוד שחקנים ישחקו.':'אתה הראשון שמשחק אימון! העקומה תופיע כשעוד שחקנים ישחקו.');return}
+  const all=others.concat([me]),mean=all.reduce((a,x)=>a+x,0)/all.length;
+  const sdRaw=Math.sqrt(all.reduce((a,x)=>a+(x-mean)**2,0)/all.length),sd=Math.max(sdRaw,350);
+  const lo=Math.max(0,Math.min(mean-3*sd,...all)-100),hi=Math.max(mean+3*sd,...all)+100;
+  const VW=320,VH=150,BASE=112,TOP=26,X=v=>Math.round((v-lo)/(hi-lo)*(VW-16))+8;
+  const pdf=v=>Math.exp(-((v-mean)**2)/(2*sd*sd));
+  const mx=X(me);let bars='';
+  for(let x=8;x<VW-8;x+=4){const v=lo+(x+2-8)/(VW-16)*(hi-lo),h=Math.max(1,Math.round(pdf(v)*(BASE-TOP)/4)*4);bars+=`<rect x="${x}" y="${BASE-h}" width="4" height="${h}" fill="${x+2<mx?'#2a8fa8':'#3a2f7a'}"/><rect x="${x}" y="${BASE-h}" width="4" height="2" fill="${x+2<mx?'#7cf3ff':'#6a5bd0'}"/>`}
+  const stack={};let dots='';
+  for(const v of others){const cx=Math.round(X(v)/4)*4,k=stack[cx]=(stack[cx]||0)+1;if(k<=4)dots+=`<rect x="${cx-1}" y="${BASE+4+(k-1)*4}" width="3" height="3" fill="#a79fd0"/>`}
+  const meanX=X(mean),close=Math.abs(meanX-mx)<46;
+  const lower=others.filter(x=>x<me).length+others.filter(x=>x===me).length/2,pct=R0(lower/n*100);
+  const z=(me-mean)/(sdRaw||1);
+  const svg=`<svg viewBox="0 0 ${VW} ${VH}" width="100%" role="img" aria-label="התפלגות הניקוד: עקפת ${pct}% מהשחקנים" shape-rendering="crispEdges" direction="ltr" style="display:block;margin:6px 0;background:#07051a;direction:ltr;font-family:Rubik,system-ui,sans-serif">
+    ${bars}<rect x="8" y="${BASE}" width="${VW-16}" height="2" fill="#57507f"/>${dots}
+    <rect x="${meanX}" y="${TOP-4}" width="1" height="${BASE-TOP+4}" fill="#ffffff" opacity=".5"/>
+    <text x="${Math.min(VW-34,Math.max(34,meanX))}" y="${close?TOP-8:TOP-8}" fill="#cfc8f5" font-size="9" font-weight="700" text-anchor="middle">ממוצע ${R0(mean)}</text>
+    <rect x="${mx-1}" y="${TOP+(close?12:0)}" width="3" height="${BASE-TOP-(close?12:0)}" fill="#ffc93c"/>
+    <text x="${Math.min(VW-30,Math.max(30,mx))}" y="${close?TOP+8:TOP-4}" fill="#ffc93c" font-size="10" font-weight="900" text-anchor="middle">אתה ${me}</text>
+    <text x="8" y="${VH-6}" fill="#a79fd0" font-size="8">${R0(lo)}</text>
+    <text x="${VW-8}" y="${VH-6}" fill="#a79fd0" font-size="8" text-anchor="end">${R0(hi)}</text>
+    <text x="${VW/2}" y="${VH-6}" fill="#6f679c" font-size="8" text-anchor="middle">ניקוד כולל</text>
+  </svg>`;
+  const h=document.createElement('div');h.innerHTML=svg;box.append(h.firstElementChild);
+  const p=document.createElement('p');p.style.color='var(--ink)';
+  p.innerHTML=`עקפת <b style="color:var(--gold)">${pct}%</b> מ־${n} שחקנים · ${z>=1.5?'הרבה מעל הממוצע':z>=.5?'מעל הממוצע':z>-.5?'בערך בממוצע':z>-1.5?'מתחת לממוצע':'הרבה מתחת לממוצע'}`;
+  box.append(p);say(`${label} · ממוצע ${R0(mean)}, סטיית תקן ${R0(sdRaw)}${n<5?' · עדיין מעט שחקנים, העקומה תתחדד עם הזמן':''}`);
+}
+function endGame(){
+  Object.assign(S,{mode:'idle',round:null,ghosts:[],anim:null,carX:START,carY:0,rot:0,zoom:1,dark:0,label:null,aura:false,puff:null});
+  $('panel').hidden=true;$('layout').classList.remove('playing');fit();$('ov').innerHTML='';$('hStreak').hidden=true;
+  let bestTxt='';if(G.daily){const k='okk-'+todayStr(),prev=store(k);if(prev==null||G.score>prev)store(k,G.score);bestTxt=`<p>השיא שלך היום: ${Math.max(G.score,prev||0)}</p>`;
+}
+  const col=x=>x.bust?'var(--laser)':x.r>=.92?'var(--gold)':x.r>=.8?'#ff8a2a':'var(--cy)';
+  const lines=G.res.map((x,i)=>`<div class="ln"><span>${i+1}</span><div class="trk"><i style="width:${x.bust?100:Math.max(4,x.r*100)}%;background-color:${col(x)}"></i></div><span>${x.bust?'BUST':x.pts}</span></div>`).join('');
+  const share=`על הקשקש ${G.daily?'#'+dayNo():'(אימון)'} · ${G.score} נק'\n`+G.res.map(x=>{if(x.bust)return '|💥'+'▫'.repeat(10);const n=R0(x.r*10);return '|'+'▫'.repeat(10-n)+'🚗'+'▬'.repeat(n)}).join('\n')+'\n'+location.href.split('#')[0];
+  const card=$('card');card.innerHTML=`<div id="eT"></div><p>נקודות ב־${N} סיבובים</p>${bestTxt}<div id="dist"></div><div class="lines">${lines}</div>
+  <div class="btns"><button class="go" id="copyB">העתקת תוצאה לשיתוף</button><button class="ghostBtn px" id="againB">משחק אימון חדש</button>${G.daily?'':'<button class="ghostBtn px" id="dailyB">האתגר היומי</button>'}</div><div id="cpMsg" aria-live="polite"></div>`;
+  $('eT').append(ptEl(G.score>=4500?'מלך הקצה':G.score>=3000?'נהג אמיץ':'שרדת. בערך.',12,3,'#ffffff','#ff2a3d'),ptEl(String(G.score),14,5,'#ffc93c','#5a3a00'));
+  renderDist(G.score,G.daily);const gd=G.daily,gs=G.score;pushGame(gd,gs).then(x=>renderDist(gs,gd,x));
+  $('modal').hidden=false;
+  $('copyB').onclick=async()=>{try{await navigator.clipboard.writeText(share);$('cpMsg').innerHTML='<p>הועתק! אפשר להדביק בוואטסאפ.</p>'}catch(e){const p=document.createElement('pre');p.className='share';p.textContent=share;$('cpMsg').replaceChildren(p)}};
+  $('againB').onclick=()=>startGame(false);if($('dailyB'))$('dailyB').onclick=()=>startGame(true);
+}
+function intro(){
+  const prev=store('okk-'+todayStr());
+  $('card').innerHTML=`<div id="iT"></div><p>בלימה על הקצה, בחצות.</p>
+  <ul><li>בכל סיבוב יש גבול: משקל, גובה, שנה, אוכלוסייה, מרחק ועוד.</li><li>מקלידים תשובה שמתקרבת לגבול ככל האפשר בלי לעבור אותו. יש 20 שניות.</li><li>מעל 92% מהדרך: בונוס ON THE EDGE. מעל 80% פעמיים ברצף: הניקוד מוכפל.</li><li>עברתם את קו הלייזר? המכונית עפה לתהום ו־0 נקודות.</li></ul>
+  <p>אחרי כל בלימה רואים איפה עצרו שחקנים אחרים באותה שאלה. התוצאות נשמרות בלי שם.</p><p>${CATS.length} קטגוריות, ${TOTAL_Q} גבולות ו־${POOLN} תשובות שהמשחק מכיר.${prev!=null?` השיא שלך היום: ${prev}.`:''}</p>
+  <div class="btns"><button class="go" id="dailyB">האתגר היומי #${dayNo()}</button><button class="ghostBtn px" id="practB">אימון חופשי</button></div>`;
+  $('iT').append(ptEl('על הקשקש',14,4,'#ffffff','#ff2a3d'));
+  $('dailyB').onclick=()=>startGame(true);$('practB').onclick=()=>startGame(false);
+}
+
+$('form').addEventListener('submit',e=>{e.preventDefault();submit(undefined)});
+$('ans').addEventListener('input',()=>SFX.key());
+$('nextBtn').onclick=()=>{G.i++;if(G.i<N)nextRound();else endGame()};
+$('snd').onclick=()=>{muted=!muted;$('snd').textContent=muted?'שקט':'קול';$('snd').setAttribute('aria-label',muted?'הפעלת קול':'השתקה')};
+fit();requestAnimationFrame(frame);
+const boot=()=>{PT.clear();paintStatic();intro()};
+(document.fonts&&document.fonts.load?Promise.race([document.fonts.load('900 12px Rubik'),new Promise(r=>setTimeout(r,1500))]):Promise.resolve()).then(boot,boot);
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+</body>
+</html>
