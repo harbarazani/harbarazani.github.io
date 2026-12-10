@@ -89,6 +89,8 @@ button{font:inherit;cursor:pointer}
 .go{min-height:52px;padding:0 22px;border:0;background:var(--laser);color:#fff;font-weight:900;margin:4px;box-shadow:0 -4px 0 #000,0 4px 0 #000,-4px 0 0 #000,4px 0 0 #000,inset 0 -5px 0 #a3101f,inset 0 4px 0 #ff7a86}
 .go:active{transform:translateY(2px)}
 .go:disabled{opacity:.4;cursor:default}
+.sugg{margin:12px 4px 0;padding:10px 14px;background:#07051a;box-shadow:0 -3px 0 var(--cy),0 3px 0 var(--cy),-3px 0 0 var(--cy),3px 0 0 var(--cy);text-align:center}
+.sg1{font-size:18px;color:var(--dim)}.sg1 b{color:var(--cy);font-weight:900}.sg2{font-size:13px;color:var(--dim);margin-top:4px}
 .msg{min-height:26px;margin:14px 0 0;color:var(--dim);font-size:15px}
 .msg b{color:var(--ink)}
 .next{margin-top:14px;width:calc(100% - 8px)}
@@ -105,6 +107,7 @@ button{font:inherit;cursor:pointer}
       <input id="ans" placeholder="הקלידו תשובה…" aria-label="תשובה" enterkeyhint="go" spellcheck="false">
       <button class="go" id="goBtn">סע!</button>
     </form>
+    <div class="sugg" id="sugg" hidden aria-live="polite"><div class="sg1"><span id="sgFrom"></span> ← <b id="sgTo"></b></div><div class="sg2">לחצו שוב על "סע!" לאישור · או ערכו את התשובה</div></div>
     <p class="msg" id="msg"></p>
     <button class="go next" id="nextBtn" hidden>לסיבוב הבא</button>
   </div>
@@ -199,10 +202,10 @@ function lev(a,b){const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,i
 for(const c of CATS)for(const it of c.pool){it.name=it[0].split('|')[0];it.keys=it[0].split('|').map(norm)}
 function findAnswer(txt,c){
   const q=norm(txt);if(!q)return null;
-  for(const it of c.pool)if(it.keys.includes(q))return it;
-  if(q.length>=3){let best=null,bl=1e9;for(const it of c.pool)for(const k of it.keys)if((k.startsWith(q)||k.split(' ').includes(q)||(k.length>=3&&q.includes(k)))&&k.length<bl){best=it;bl=k.length}if(best)return best}
+  for(const it of c.pool)if(it.keys.includes(q))return {it,exact:true};
+  if(q.length>=3){let best=null,bl=1e9;for(const it of c.pool)for(const k of it.keys)if((k.startsWith(q)||k.split(' ').includes(q)||(k.length>=3&&q.includes(k)))&&k.length<bl){best=it;bl=k.length}if(best)return {it:best,exact:false}}
   let best=null,bd=1e9;for(const it of c.pool)for(const k of it.keys){const tol=k.length>=7?2:k.length>=4?1:0;if(!tol)continue;const d=lev(q,k);if(d<=tol&&d<bd){bd=d;best=it}}
-  return best;
+  return best?{it:best,exact:false}:null;
 }
 
 /* ---------- RNG ---------- */
@@ -351,21 +354,25 @@ function nextRound(){
   G.mult=G.streak>=2?2:1;S.aura=G.mult>1;$('hStreak').hidden=G.mult<2;
   loadQ(R);$('hRound').textContent=`סיבוב ${G.i+1}/${N}`;$('qCat').textContent=R.c.name+(G.daily?` · האתגר היומי #${dayNo()}`:' · אימון');
   const q=$('qText');q.innerHTML='';q.append(ptEl(R.c.q,11,2.5,'#efeaff','#3a2f7a'),ptEl(R.c.lim(R.L),12,3,'#ff2a3d','#5a0610'));
-  $('ov').innerHTML='';$('msg').textContent='';$('nextBtn').hidden=true;
+  $('ov').innerHTML='';$('msg').textContent='';$('sugg').hidden=true;$('nextBtn').hidden=true;
   $('ans').value='';$('ans').disabled=false;$('goBtn').disabled=false;G.locked=false;
   G.left=TIME;S.tf=1;paintTimer();clearInterval(G.timer);
   G.timer=setInterval(()=>{G.left-=.1;S.tf=G.left/TIME;const whole=Math.abs(G.left-R0(G.left))<.05;if(whole){paintTimer();if(G.left>0)SFX.tick()}if(G.left<=0)submit(null)},100);
   $('ans').focus({preventScroll:true});
 }
+function showSuggest(from,to){$('sgFrom').textContent='"'+from+'"';$('sgTo').textContent='"'+to+'"';$('sugg').hidden=false;$('msg').textContent=''}
 function paintTimer(){const n=Math.ceil(G.left),col=n>11?'#ffffff':n>6?'#ff8a2a':'#ff2a3d';[...$('timer').children].forEach((el,i)=>{el.classList.toggle('off',i>=n);el.style.background=i<n?col:''})}
 function submit(it){
   if(G.locked)return;const R=G.rounds[G.i];
   if(it===undefined){
     const v=$('ans').value.trim();if(!v)return;
-    it=findAnswer(v,R.c);
+    const m=findAnswer(v,R.c);
+    if(m&&!m.exact){SFX.key();showSuggest(v,m.it.name);$('ans').value=m.it.name;$('ans').focus();return}
+    $('sugg').hidden=true;
+    it=m&&m.it;
     if(!it){SFX.err();$('msg').textContent=`לא מכיר את "${v}" בקטגוריה הזאת. נסו שם אחר.`;const f=$('form');f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake');$('ans').select();return}
   }
-  G.locked=true;clearInterval(G.timer);$('ans').disabled=true;$('goBtn').disabled=true;
+  G.locked=true;clearInterval(G.timer);$('sugg').hidden=true;$('ans').disabled=true;$('goBtn').disabled=true;
   if(it===null){G.res.push({r:0,bust:true,pts:0});G.streak=0;showOv([['המנוע כבה',16,'#ff2a3d']],'נגמר הזמן · 0 נק\'');SFX.fall();reveal(null);done();return}
   G.sel=it;$('ans').value=it.name;
   const v=it[1],bust=v>R.L,r=Math.max(0,Math.min(1,(v-R.lo)/(R.L-R.lo)));
